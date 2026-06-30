@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Team Project Pipeline</title>
+<style>
+  :root{
+    --bg:#0f1419;
+    --panel:#161d27;
+    --panel2:#1d2530;
+    --line:#2a3441;
+    --ink:#e8edf2;
+    --muted:#8a97a6;
+    --accent:#4fb0ff;
+    --good:#3ddc97;
+    --warn:#ffb454;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    background:var(--bg);
+    color:var(--ink);
+    font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+  }
+  header{
+    padding:20px 28px 14px;
+    border-bottom:1px solid var(--line);
+  }
+  h1{
+    font-size:20px;
+    margin:0;
+    letter-spacing:.3px;
+    font-weight:600;
+  }
+  h1 span{color:var(--accent);}
+  .sub{color:var(--muted); font-size:13px; margin-top:2px;}
+  .tabs{
+    display:flex; gap:6px;
+    padding:14px 28px 0;
+  }
+  .tab-btn{
+    background:transparent;
+    border:1px solid var(--line);
+    border-bottom:none;
+    color:var(--muted);
+    padding:9px 20px;
+    border-radius:8px 8px 0 0;
+    font-size:13px;
+    cursor:pointer;
+  }
+  .tab-btn .dot{
+    display:inline-block; width:7px; height:7px; border-radius:50%; margin-right:7px;
+  }
+  .tab-btn.active{
+    background:var(--panel);
+    color:var(--ink);
+    font-weight:600;
+  }
+  main{padding:18px 28px 60px;}
+  .board{
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-radius:0 12px 12px 12px;
+    padding:18px;
+  }
+  .pipeline-grid{
+    display:grid;
+    grid-template-columns:repeat(6, 1fr);
+    gap:14px;
+  }
+  .col{
+    background:var(--panel2);
+    border:1px solid var(--line);
+    border-radius:12px;
+    padding:14px;
+    display:flex;
+    flex-direction:column;
+  }
+  .col h3{
+    font-size:13.5px;
+    margin:0 0 4px;
+    color:var(--ink);
+  }
+  .count{
+    font-size:11px;
+    color:var(--muted);
+    margin-bottom:12px;
+  }
+  .list{
+    display:flex;
+    flex-direction:column;
+    gap:8px;
+    flex:1;
+    min-height:30px;
+    margin-bottom:12px;
+  }
+  .item{
+    background:var(--bg);
+    border:1px solid var(--line);
+    border-radius:8px;
+    padding:9px 10px;
+    font-size:12.5px;
+  }
+  .item .itext{word-break:break-word; display:block;}
+  .item .idate{display:block; font-size:10px; color:var(--muted); margin-top:3px;}
+  .item-actions{
+    display:flex; gap:6px; margin-top:8px; flex-wrap:wrap;
+  }
+  .item-actions button{
+    background:var(--panel2);
+    border:1px solid var(--line);
+    color:var(--ink);
+    border-radius:6px;
+    padding:4px 9px;
+    font-size:11px;
+    cursor:pointer;
+  }
+  .item-actions button.move{border-color:var(--accent); color:var(--accent);}
+  .item-actions button.move:hover{background:var(--accent); color:#08131c;}
+  .item-actions button.remove{color:#ff6b6b99;}
+  .item-actions button.remove:hover{border-color:#ff6b6b; color:#ff6b6b;}
+  .empty{color:var(--muted); font-size:12px; padding:8px 0;}
+  .add-row{display:flex; gap:6px;}
+  .add-row input{
+    flex:1;
+    background:var(--bg);
+    border:1px solid var(--line);
+    color:var(--ink);
+    border-radius:8px;
+    padding:8px 9px;
+    font-size:12.5px;
+    font-family:inherit;
+  }
+  .add-row button{
+    background:var(--accent);
+    border:1px solid var(--accent);
+    color:#08131c;
+    border-radius:8px;
+    padding:8px 12px;
+    font-size:12.5px;
+    font-weight:600;
+    cursor:pointer;
+  }
+  @media (max-width:1100px){ .pipeline-grid{grid-template-columns:repeat(3,1fr);} }
+  @media (max-width:680px){ .pipeline-grid{grid-template-columns:repeat(2,1fr);} }
+  ::-webkit-scrollbar{width:8px; height:8px;}
+  ::-webkit-scrollbar-thumb{background:#2a3441; border-radius:4px;}
+  .loading{color:var(--muted); padding:40px; text-align:center;}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Team <span>Project</span> Pipeline</h1>
+  <div class="sub" id="subline">Loading shared board…</div>
+</header>
+
+<div class="tabs">
+  <button class="tab-btn active" data-tab="pending"><span class="dot" style="background:var(--warn);"></span>Pending</button>
+  <button class="tab-btn" data-tab="ongoing"><span class="dot" style="background:var(--accent);"></span>Ongoing</button>
+  <button class="tab-btn" data-tab="completed"><span class="dot" style="background:var(--good);"></span>Completed</button>
+</div>
+
+<main>
+  <div class="board">
+    <div id="area" class="loading">Loading…</div>
+  </div>
+</main>
+
+<script>
+// ===== PASTE YOUR FIREBASE REALTIME DATABASE URL HERE =====
+// Example: "https://your-project-id-default-rtdb.firebaseio.com"
+const FIREBASE_URL = "https://metra-team-pipeline-default-rtdb.firebaseio.com";
+// ============================================================
+
+const EMPLOYEES = [
+  "Mohamed Hanie",
+  "Mohamed Hamza",
+  "Ahmed Abdelshafy",
+  "Mohamed Abdelbadea",
+  "Seif Amr",
+  "Tamer Shams"
+];
+
+const NEXT = { pending:'ongoing', ongoing:'completed' };
+const NEXT_LABEL = { pending:'Move to Ongoing', ongoing:'Move to Completed' };
+const PREV = { ongoing:'pending', completed:'ongoing' };
+const PREV_LABEL = { ongoing:'Back to Pending', completed:'Back to Ongoing' };
+
+let items = []; // { id, employee, text, status, createdAt, updatedAt }
+let activeTab = 'pending';
+let confirmingId = null;
+
+function fmt(d){ return d.toISOString().slice(0,10); }
+function escapeHtml(s){
+  return s.replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+const area = document.getElementById('area');
+const subline = document.getElementById('subline');
+
+async function loadItems(){
+  try{
+    const res = await fetch(`${FIREBASE_URL}/pipeline_items.json`);
+    const data = await res.json();
+    items = data ? Object.values(data) : [];
+  }catch(e){
+    console.error('Load failed', e);
+    items = [];
+    subline.textContent = 'Could not connect to the shared database. Check your internet connection or Firebase setup.';
+    return;
+  }
+  subline.textContent = `Shared pipeline · visible to all 6 team members · ${items.length} item${items.length===1?'':'s'} tracked`;
+}
+
+async function saveItems(){
+  try{
+    // Store as an object keyed by id (Firebase doesn't like sparse arrays well)
+    const obj = {};
+    items.forEach(it => obj[it.id] = it);
+    await fetch(`${FIREBASE_URL}/pipeline_items.json`, {
+      method: 'PUT',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify(obj)
+    });
+  }catch(e){
+    console.error('Save failed', e);
+    alert('Could not save to the shared database. Check your internet connection.');
+    return;
+  }
+  subline.textContent = `Shared pipeline · visible to all 6 team members · ${items.length} item${items.length===1?'':'s'} tracked`;
+}
+
+document.querySelectorAll('.tab-btn').forEach(btn=>{
+  btn.addEventListener('click', ()=>{
+    activeTab = btn.dataset.tab;
+    confirmingId = null;
+    document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    render();
+  });
+});
+
+function render(){
+  let html = '<div class="pipeline-grid">';
+  EMPLOYEES.forEach(emp=>{
+    const list = items.filter(i=>i.employee===emp && i.status===activeTab);
+    html += `<div class="col">
+      <h3>${escapeHtml(emp)}</h3>
+      <div class="count">${list.length} ${activeTab}</div>
+      <div class="list">`;
+    if(list.length===0){
+      html += `<div class="empty">Nothing here yet.</div>`;
+    } else {
+      list.slice().reverse().forEach(it=>{
+        html += `<div class="item">
+          <span class="itext">${escapeHtml(it.text)}</span>
+          <span class="idate">${it.updatedAt}</span>
+          <div class="item-actions">`;
+        if(NEXT[it.status]){
+          html += `<button class="move" data-action="next" data-id="${it.id}">${NEXT_LABEL[it.status]}</button>`;
+        }
+        if(PREV[it.status]){
+          html += `<button data-action="prev" data-id="${it.id}">${PREV_LABEL[it.status]}</button>`;
+        }
+        html += `<button class="remove" data-action="remove" data-id="${it.id}">${confirmingId===it.id ? 'Confirm?' : 'Remove'}</button>`;
+        html += `</div></div>`;
+      });
+    }
+    html += `</div>
+      <div class="add-row">
+        <input type="text" data-addinput="${escapeHtml(emp)}" placeholder="Add a ${activeTab} project...">
+        <button data-addbtn="${escapeHtml(emp)}">Add</button>
+      </div>
+    </div>`;
+  });
+  html += '</div>';
+  area.innerHTML = html;
+
+  area.querySelectorAll('[data-addbtn]').forEach(btn=>{
+    btn.addEventListener('click', ()=> addItem(btn.dataset.addbtn));
+  });
+  area.querySelectorAll('[data-addinput]').forEach(inp=>{
+    inp.addEventListener('keydown', (e)=>{ if(e.key==='Enter') addItem(inp.dataset.addinput); });
+  });
+  area.querySelectorAll('[data-action]').forEach(btn=>{
+    btn.addEventListener('click', ()=> handleAction(btn.dataset.action, btn.dataset.id));
+  });
+}
+
+async function addItem(emp){
+  const input = document.querySelector(`[data-addinput="${CSS.escape(emp)}"]`);
+  const text = input.value.trim();
+  if(!text) return;
+  const now = fmt(new Date());
+  items.push({
+    id: 'it_' + Date.now() + '_' + Math.random().toString(36).slice(2,7),
+    employee: emp,
+    text,
+    status: activeTab,
+    createdAt: now,
+    updatedAt: now
+  });
+  await saveItems();
+  render();
+}
+
+async function handleAction(action, id){
+  const it = items.find(x=>x.id===id);
+  if(!it) return;
+  if(action==='remove'){
+    if(confirmingId !== id){
+      confirmingId = id;
+      render();
+      return;
+    }
+    confirmingId = null;
+    items = items.filter(x=>x.id!==id);
+  } else if(action==='next'){
+    it.status = NEXT[it.status];
+    it.updatedAt = fmt(new Date());
+  } else if(action==='prev'){
+    it.status = PREV[it.status];
+    it.updatedAt = fmt(new Date());
+  }
+  await saveItems();
+  render();
+}
+
+(async function init(){
+  await loadItems();
+  render();
+  // Poll for updates from teammates every 5 seconds
+  setInterval(async ()=>{
+    const active = document.activeElement;
+    const isTyping = active && active.tagName === 'INPUT';
+    if(isTyping) return; // don't interrupt someone mid-typing
+    await loadItems();
+    render();
+  }, 5000);
+})();
+</script>
+</body>
+</html>
